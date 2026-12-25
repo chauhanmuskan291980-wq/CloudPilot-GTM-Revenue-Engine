@@ -21,6 +21,11 @@ class IngestionJob(Base):
         default="PENDING",
         nullable=False
     )
+    status : Mapped[str] = mapped_column(
+        String(30),
+        default="PENDING",
+        nullable=False
+    )
     total_records:Mapped[int] = mapped_column(
         Integer,
         default=0,
