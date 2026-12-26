@@ -13,9 +13,21 @@ from sqlalchemy.orm import Mapped,mapped_column
 from app.db.base import Base
 
 
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy import UniqueConstraint
+
+
 class RawSignal(Base):
     __tablename__ = "raw_signals"
 
+
+    __table_args__ = (
+        UniqueConstraint(
+            "source",
+            "source_event_id",
+            name="uq_raw_signal_source_event"
+        ),
+    )
     id : Mapped[uuid.UUID] = mapped_column(
         Uuid,
         primary_key=True,
@@ -39,7 +51,7 @@ class RawSignal(Base):
     )
 
     payload : Mapped[dict] = mapped_column(
-        JSON,
+        JSONB,
         nullable=False
     )
 
