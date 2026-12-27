@@ -25,3 +25,26 @@ def find_existing_job(
         )
 
     return existing_job
+
+
+def create_ingestion_job(
+        db:Session,
+        source:str,
+        events:list,
+        idempotency_key:str,
+        request_hash:str
+):
+    new_job = IngestionJob(
+        source_type = source,
+        status = "PENDING",
+        total_records = len(events),
+        processed_records = 0,
+        failed_records = 0,
+        idempotency_key = idempotency_key,
+        request_hash = request_hash
+    )
+
+    db.add(new_job)
+    db.flush()
+
+    return new_job
