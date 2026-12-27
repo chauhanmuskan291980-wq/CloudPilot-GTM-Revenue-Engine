@@ -54,6 +54,15 @@ class IngestionJob(Base):
         String,
         nullable=True
     )
+    idempotency_key : Mapped[str|None] = mapped_column(
+        String(255),
+        unique=True,
+        nullable=True
+    )
+    request_hash: Mapped[str|None] = mapped_column(
+        String(64),
+        nullable=True
+    )
 
     created_at : Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
