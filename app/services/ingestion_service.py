@@ -3,6 +3,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.ingestion_job import IngestionJob
+from sqlalchemy.exc import IntegrityError
+
 
 def find_existing_job(
         db:Session,
@@ -48,3 +50,48 @@ def create_ingestion_job(
     db.flush()
 
     return new_job
+
+
+def get_or_create_ingestion_job(
+        db:Session,
+        source:str,
+        events:list,
+        idempotency_key: str,
+        request_hash:str
+):
+    existing_job = find_existing_job(
+        db,
+        idempotency_key,
+        request_hash
+    )
+
+    if existing_job is not None:
+        return existing_job , True
+
+    try:
+        new_job = create_ingestion_job(
+            db,
+            source,
+            events,
+            idempotency_key,
+            request_hash
+        )
+
+        db.commit()
+        db.refresh(new_job)
+
+        return new_job , False
+
+    except IntegrityError:
+        db.rollback()
+
+        existing_job = find_existing_job(
+            db,
+            idempotency_key,
+            request_hash
+        )
+
+        if existing_job is not None:
+            return existing_job, True
+
+        raise
