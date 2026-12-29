@@ -3,6 +3,7 @@ from fastapi import FastAPI, HTTPException
 from sqlalchemy import text
 
 from app.db.session import engine
+from app.api.ingestion import router as ingestion_router
 
 app = FastAPI(
     title="CloudPilot GTM Revenue Engine",
@@ -38,3 +39,5 @@ def database_health_check():
                 "database": "disconnected"
             }
         )
+
+app.include_router(ingestion_router)
