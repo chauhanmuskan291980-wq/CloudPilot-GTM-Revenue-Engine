@@ -14,4 +14,5 @@ class IngestionJobResponse(BaseModel):
     total_records: int
     processed_records: int
     failed_records: int
+    duplicate_records: int
     replayed: bool

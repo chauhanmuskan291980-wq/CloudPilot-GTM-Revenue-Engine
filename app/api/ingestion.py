@@ -8,7 +8,7 @@ from app.schemas.ingestion import (
 )
 
 from app.services.idempotency import generate_request_hash
-from app.services.ingestion_service import get_or_create_ingestion_job
+from app.services.ingestion_orchestrator import ingest_events
 
 router = APIRouter(
     prefix="/api/v1/ingestion",
@@ -26,7 +26,7 @@ def create_ingestion(
 ):
     payload = request.model_dump(mode = "json")
     request_hash = generate_request_hash(payload)
-    job , replayed = get_or_create_ingestion_job(
+    job , replayed = ingest_events(
         db = db,
         source = request.source,
         events = request.events,
@@ -40,5 +40,6 @@ def create_ingestion(
         total_records = job.total_records,
         processed_records=job.processed_records,
         failed_records=job.failed_records,
+        duplicate_records=job.duplicate_records,
         replayed=replayed
     )
