@@ -44,6 +44,11 @@ class IngestionJob(Base):
         nullable=False
     )
 
+    duplicate_records : Mapped[int] = mapped_column(
+        Integer,
+        default=0,
+        nullable=False
+    )
     last_completed_batch : Mapped[int] = mapped_column(
         Integer,
         default=0,
