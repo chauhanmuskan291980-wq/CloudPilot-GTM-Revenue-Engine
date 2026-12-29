@@ -77,9 +77,8 @@ def get_or_create_ingestion_job(
             request_hash
         )
 
-        db.commit()
-        db.refresh(new_job)
-
+        # db.commit()
+        # db.refresh(new_job)
         return new_job , False
 
     except IntegrityError:
