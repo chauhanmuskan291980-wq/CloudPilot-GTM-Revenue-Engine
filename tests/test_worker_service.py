@@ -4,7 +4,7 @@ from sqlalchemy import delete
 
 from app.db.session import SessionLocal
 from app.models.ingestion_job import IngestionJob
-from app.services.worker_service import claim_next_job
+from app.services.worker_service import claim_next_job , renew_job_lease
 
 def test_claim_next_job():
     db = SessionLocal()
@@ -67,4 +67,65 @@ def test_claim_next_job():
             )
             db.commit()
 
+        db.close()
+
+
+
+def test_rebew_job_lease():
+    db = SessionLocal()
+    job_id = None
+
+    try:
+        job = IngestionJob(
+            source_type = "heartbeat_test",
+            status = "PENDING",
+            total_records = 1
+        )
+
+        db.add(job)
+        db.commit()
+        db.refresh(job)
+        job_id = job.id
+
+        claimed_job = claim_next_job(
+            db, 
+            worker_id="worker-heartbeat-1",
+            job_id = job_id
+        )
+
+        assert claimed_job is not None
+
+
+        old_lease = claimed_job.lease_expires_at
+
+        renewed = renew_job_lease(
+            db,
+            job_id,
+            "worker-heartbeat-1"
+        )
+
+        assert renewed is True
+
+        db.refresh(claimed_job)
+
+        assert claimed_job.lease_expires_at > old_lease
+
+        # Anotherworker cannot renew this job
+
+        wrong_worker = renew_job_lease(
+            db,
+            job_id,
+            "worker-heartbeat-2"
+        )
+
+        assert wrong_worker is False
+
+    finally:
+        if job_id is not None:
+            db.execute(
+                delete(IngestionJob).where(
+                    IngestionJob.id == job_id
+                )
+            )
+            db.commit()
         db.close()

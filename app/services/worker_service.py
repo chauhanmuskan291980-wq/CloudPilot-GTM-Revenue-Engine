@@ -43,3 +43,36 @@ def claim_next_job(
     db.refresh(job)
 
     return job
+
+def renew_job_lease(
+        db:Session,
+        job_id:uuid.UUID,
+        worker_id:str
+):
+    now = datetime.now(timezone.utc)
+
+    statement = (
+        select(IngestionJob)
+        .where(
+            IngestionJob.id == job_id,
+            IngestionJob.status == "PROCESSING",
+            IngestionJob.worker_id==worker_id,
+            IngestionJob.lease_expires_at > now
+        )
+        .with_for_update()
+    )
+
+
+    job = db.execute(statement).scalar_one_or_none()
+
+    if job is None:
+        return False
+
+    job.last_heartbeat_at = now
+    job.lease_expires_at = (
+        now + timedelta(seconds=LEASE_DURATION_SECONDS)
+    )
+
+    db.commit()
+
+    return True
