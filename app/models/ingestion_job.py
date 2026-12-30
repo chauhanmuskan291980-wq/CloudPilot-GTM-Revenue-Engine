@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import String , Integer,DateTime,Uuid,func
+from sqlalchemy import DateTime, String, Integer, func , Uuid
 from sqlalchemy.orm import Mapped , mapped_column
 
 from app.db.base import Base
@@ -68,6 +68,35 @@ class IngestionJob(Base):
         String(64),
         nullable=True
     )
+    started_at: Mapped[datetime|None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True
+    )
+    completed_at:Mapped[datetime|None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True
+    )
+    attempt_count:Mapped[datetime|None] = mapped_column(
+        Integer,
+        default=100,
+        nullable=False
+    )
+
+    worker_id:Mapped[str|None] = mapped_column(
+        String(100),
+        nullable=True
+    )
+
+    lease_expires_at:Mapped[datetime|None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True
+    )
+
+    last_heartbeat_at:Mapped[datetime|None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True
+    )
+
 
     created_at : Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
