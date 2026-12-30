@@ -1,0 +1,45 @@
+import uuid
+from datetime import datetime , timedelta,timezone
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.models.ingestion_job import IngestionJob
+
+LEASE_DURATION_SECONDS = 60
+
+def claim_next_job(
+        db:Session,
+        worker_id:str,
+        job_id: uuid.UUID|None = None
+):
+    now = datetime.now(timezone.utc)
+
+    statement = (
+        select(IngestionJob)
+        .where(IngestionJob.status=="PENDING")
+        .order_by(IngestionJob.created_at)
+        .with_for_update(skip_locked=True)
+        .limit(1)
+    )
+    if job_id is not None:
+        statement = statement.where(IngestionJob.id == job_id)
+
+    job = db.execute(statement).scalar_one_or_none()
+
+    if job is None:
+        return None
+
+    job.status="PROCESSING"
+    job.worker_id = worker_id
+    job.attempt_count +=1
+    job.started_at = now
+    job.last_heartbeat_at = now
+    job.lease_expires_at =(
+        now + timedelta(seconds=LEASE_DURATION_SECONDS)
+    )
+
+    db.commit()
+    db.refresh(job)
+
+    return job
