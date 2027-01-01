@@ -103,7 +103,8 @@ def test_rebew_job_lease():
         renewed = renew_job_lease(
             db,
             job_id,
-            "worker-heartbeat-1"
+            "worker-heartbeat-1",
+            claimed_attempt=claimed_job.attempt_count
         )
 
         assert renewed is True
@@ -117,7 +118,8 @@ def test_rebew_job_lease():
         wrong_worker = renew_job_lease(
             db,
             job_id,
-            "worker-heartbeat-2"
+            "worker-heartbeat-2",
+            claimed_attempt=claimed_job.attempt_count
         )
 
         assert wrong_worker is False
@@ -136,6 +138,7 @@ def test_rebew_job_lease():
 def test_reclaim_expired_job():
     db = SessionLocal()
     job_id = None
+     
 
     try:
         job = IngestionJob(
@@ -160,7 +163,7 @@ def test_reclaim_expired_job():
 
         assert first_claim is not None
         assert first_claim.attempt_count == 1
-
+        token_a = first_claim.attempt_count
         # Simulate worker a crashing and its lease expiring
         first_claim.lease_expires_at=(
             datetime.now(timezone.utc) - timedelta(seconds=10)
@@ -184,7 +187,8 @@ def test_reclaim_expired_job():
         old_worker_renewal = renew_job_lease(
             db,
             job_id,
-            "worker-A"
+            "worker-A",
+            claimed_attempt= token_a
         )
         assert old_worker_renewal is False
 
@@ -280,4 +284,90 @@ def test_job_fails_after_maximum_attempts():
                 )
             )
             db.commit()
+        db.close()
+
+
+
+def test_stale_worker_cannot_renew_lease():
+    db = SessionLocal()
+    job_id = None
+
+    try:
+        # Create a test job
+        job = IngestionJob(
+            source_type="stale_worker_test",
+            status="PENDING",
+            total_records=1,
+            processed_records=0,
+            failed_records=0,
+            duplicate_records=0
+        )
+
+        db.add(job)
+        db.commit()
+        db.refresh(job)
+
+        job_id = job.id
+
+        # Step 1: Worker A claims the job
+        worker_a = claim_next_job(
+            db,
+            worker_id="worker_A",
+            job_id=job_id
+        )
+
+        assert worker_a is not None
+
+        token_a = worker_a.attempt_count
+
+        # Step 2: Simulate Worker A crashing
+        worker_a.lease_expires_at = (
+            datetime.now(timezone.utc)
+            - timedelta(seconds=10)
+        )
+
+        db.commit()
+
+        # Step 3: Worker B reclaims the job
+        worker_b = reclaim_expired_job(
+            db,
+            worker_id="worker_B"
+        )
+
+        assert worker_b is not None
+
+        token_b = worker_b.attempt_count
+
+        assert token_a == 1
+        assert token_b == 2
+
+        # Step 4: Old Worker A tries to renew
+        result_a = renew_job_lease(
+            db,
+            job_id,
+            "worker_A",
+            claimed_attempt=token_a
+        )
+
+        assert result_a is False
+
+        # Step 5: Current Worker B renews successfully
+        result_b = renew_job_lease(
+            db,
+            job_id,
+            "worker_B",
+            claimed_attempt=token_b
+        )
+
+        assert result_b is True
+
+    finally:
+        if job_id is not None:
+            db.execute(
+                delete(IngestionJob).where(
+                    IngestionJob.id == job_id
+                )
+            )
+            db.commit()
+
         db.close()

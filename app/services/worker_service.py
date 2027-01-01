@@ -52,7 +52,8 @@ def claim_next_job(
 def renew_job_lease(
         db:Session,
         job_id:uuid.UUID,
-        worker_id:str
+        worker_id:str,
+        claimed_attempt:int
 ):
     now = datetime.now(timezone.utc)
 
@@ -62,6 +63,7 @@ def renew_job_lease(
             IngestionJob.id == job_id,
             IngestionJob.status == "PROCESSING",
             IngestionJob.worker_id==worker_id,
+            IngestionJob.attempt_count == claimed_attempt,
             IngestionJob.lease_expires_at > now
         )
         .with_for_update()
